@@ -1,0 +1,2 @@
+chats = {}
+dealer_store = {}

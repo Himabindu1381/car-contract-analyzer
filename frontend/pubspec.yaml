@@ -1,0 +1,60 @@
+name: car_contract_analyzer
+description: Car Contract Analyzer App
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  crypto: ^3.0.3
+  flutter:
+    sdk: flutter
+  openai_dart: ^0.4.2
+  # Firebase - Use stable versions
+  firebase_core: ^2.24.2
+  firebase_auth: ^4.16.0
+  cloud_firestore: ^4.15.5
+  flutter_dotenv: ^5.1.0 
+  # State Management
+  provider: ^6.1.1
+
+  # File picking
+  file_picker: ^6.1.1
+
+  # Networking
+  dio: ^5.4.0
+  http: ^1.1.0  # ADD THIS - Required for API calls
+
+  # Date formatting
+  intl: ^0.18.1
+
+  # URL Launcher
+  url_launcher: ^6.2.1
+
+  # Sharing
+  share_plus: ^7.2.1
+
+  # Markdown (for chat responses)
+  flutter_markdown: ^0.6.18
+
+  # Images
+  cached_network_image: ^3.3.0
+  image_picker: ^1.0.4
+
+  # Icons and Splash
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.3.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Uncomment if you have assets
+  # assets:
+  #   - assets/images/
+  #   - assets/icons/
