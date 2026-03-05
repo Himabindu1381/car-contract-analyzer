@@ -723,7 +723,7 @@ class _ContractDetailScreenState extends State<ContractDetailScreen>
             subtitle: const Text('Chat with dealer about this contract'),
             onTap: () {
               Navigator.pop(context);
-              _openDealerChat(context);
+              _navigateToDealerConnect(); // CHANGED: Now calls proper navigation
             },
           ),
           
@@ -748,172 +748,20 @@ class _ContractDetailScreenState extends State<ContractDetailScreen>
     );
   }
 
-  void _openDealerChat(BuildContext context) {
-    final vehicle = widget.contract.vehicleDetails;
-    final make = vehicle['make'] ?? 'Unknown';
-    final model = vehicle['model'] ?? 'Unknown';
-    final year = vehicle['year'] ?? 'Unknown';
+  // NEW METHOD: Navigates to DealerConnectScreen instead of showing bottom sheet
+  void _navigateToDealerConnect() {
+    print("🚀 Navigating to DealerConnectScreen with contract: ${widget.contract.fileName}");
     
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (context, scrollController) {
-          return Container(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.green.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.chat, color: Colors.green),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      'Chat with Dealer',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.directions_car, color: Colors.grey.shade700),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '$make $model $year',
-                          style: const TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Expanded(
-                  child: ListView(
-                    controller: scrollController,
-                    children: [
-                      _buildDealerMessage(
-                        'Hi! I\'m interested in this $make $model. Can you provide more details?',
-                        isUser: true,
-                      ),
-                      _buildDealerMessage(
-                        'Hello! Thank you for your interest. The $make $model $year is available. Would you like to schedule a test drive?',
-                        isUser: false,
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: 'Type your message...',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(25),
-                            borderSide: BorderSide.none,
-                          ),
-                          filled: true,
-                          fillColor: Colors.grey.shade100,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleAvatar(
-                      backgroundColor: Colors.green,
-                      child: IconButton(
-                        icon: const Icon(Icons.send, color: Colors.white),
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Message sent to dealer'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DealerConnectScreen(
+          contractData: widget.contract,
+        ),
       ),
     );
   }
 
-  Widget _buildDealerMessage(String message, {required bool isUser}) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-        children: [
-          if (!isUser) ...[
-            const CircleAvatar(
-              backgroundColor: Colors.green,
-              radius: 16,
-              child: Icon(Icons.business, color: Colors.white, size: 16),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isUser ? Colors.blue.shade50 : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(message),
-            ),
-          ),
-          if (isUser) ...[
-            const SizedBox(width: 8),
-            const CircleAvatar(
-              backgroundColor: Colors.blue,
-              radius: 16,
-              child: Icon(Icons.person, color: Colors.white, size: 16),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  // REMOVED the old _openDealerChat method that was showing bottom sheet
+  // The old method has been completely removed
 }

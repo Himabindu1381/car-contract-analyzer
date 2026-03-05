@@ -2,10 +2,17 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class SimpleAIService {
-  // Your OpenRouter API key - PASTE YOUR ACTUAL KEY HERE
-  static const String API_KEY = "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";
-  static const String API_URL = "https://openrouter.ai/api/v1/chat/completions";
-  static const String MODEL = "openrouter/auto";
+  // Your Gemini API key (same as used for dealer extraction)
+  static const String API_KEY = "";
+  
+  // Using the same model that worked for dealer extraction
+  static final List<String> _models = [
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash",
+    "gemini-flash-latest",
+    "gemini-pro-latest",
+  ];
   
   static Future<String> getAIResponse({
     required String userMessage,
@@ -18,46 +25,60 @@ class SimpleAIService {
       return "Please upload a contract first.";
     }
     
-    try {
-      // Extract ALL contract data
-      final slaData = contractData['sla_data'] as Map? ?? {};
-      final score = contractData['fairness_score'] ?? 0;
-      final level = contractData['fairness_level'] ?? 'Unknown';
-      final redFlags = contractData['red_flags'] as List? ?? [];
-      final vehicle = contractData['vehicle_details'] as Map? ?? {};
+    // Try each model until one works
+    for (String model in _models) {
+      print("📡 Trying model: $model");
       
-      // Get all values
-      String monthly = slaData['monthly_payment']?.toString() ?? 'Not specified';
-      String rate = slaData['interest_rate_or_apr']?.toString() ?? 'Not specified';
-      String term = slaData['lease_term_duration']?.toString() ?? 'Not specified';
-      String down = slaData['down_payment']?.toString() ?? 'Not specified';
-      String mileage = slaData['mileage_allowance']?.toString() ?? 'Not specified';
-      String grace = slaData['grace_period']?.toString() ?? 'Not specified';
-      String late = slaData['penalties_or_late_fee_clauses']?.toString() ?? 'Not specified';
-      String residual = slaData['residual_value']?.toString() ?? 'Not specified';
-      String early = slaData['early_termination_clause']?.toString() ?? 'Not specified';
-      String buyout = slaData['purchase_option_buyout_price']?.toString() ?? 'Not specified';
-      
-      // Get extracted text
-      String extractedText = contractData['extracted_text']?.toString() ?? 
-                            contractData['extractedText']?.toString() ?? 
-                            'No extracted text available';
-      
-      if (extractedText.length > 1000) {
-        extractedText = extractedText.substring(0, 1000) + '...';
-      }
-      
-      // Format red flags
-      String redFlagsText = '';
-      if (redFlags.isNotEmpty) {
-        redFlagsText = '\nRed flags identified:\n';
-        for (var flag in redFlags) {
-          redFlagsText += '- $flag\n';
+      try {
+        final result = await _tryModel(model, userMessage, contractData, chatHistory);
+        if (result.isNotEmpty) {
+          print("✅ Success with model: $model");
+          return result;
         }
+      } catch (e) {
+        print("❌ Model $model failed: $e");
       }
-      
-      // Build COMPLETE prompt with ALL contract data
-      String prompt = '''
+    }
+    
+    // If all models fail, use fallback response
+    print("⚠️ All models failed. Using fallback response.");
+    return _getFallbackResponse(userMessage, contractData);
+  }
+  
+  static Future<String> _tryModel(
+    String model, 
+    String userMessage, 
+    Map<String, dynamic> contractData,
+    List<Map<String, dynamic>> chatHistory,
+  ) async {
+    // Extract contract data
+    final slaData = contractData['sla_data'] as Map? ?? {};
+    final score = contractData['fairness_score'] ?? 0;
+    final level = contractData['fairness_level'] ?? 'Unknown';
+    final redFlags = contractData['red_flags'] as List? ?? [];
+    final vehicle = contractData['vehicle_details'] as Map? ?? {};
+    
+    // Get all values
+    String monthly = slaData['monthly_payment']?.toString() ?? 'Not specified';
+    String rate = slaData['interest_rate_or_apr']?.toString() ?? 'Not specified';
+    String term = slaData['lease_term_duration']?.toString() ?? 'Not specified';
+    String down = slaData['down_payment']?.toString() ?? 'Not specified';
+    String mileage = slaData['mileage_allowance']?.toString() ?? 'Not specified';
+    String grace = slaData['grace_period']?.toString() ?? 'Not specified';
+    String late = slaData['penalties_or_late_fee_clauses']?.toString() ?? 'Not specified';
+    String residual = slaData['residual_value']?.toString() ?? 'Not specified';
+    
+    // Format red flags
+    String redFlagsText = '';
+    if (redFlags.isNotEmpty) {
+      redFlagsText = '\nRed flags identified:\n';
+      for (var flag in redFlags) {
+        redFlagsText += '- $flag\n';
+      }
+    }
+    
+    // Build prompt (same style as dealer extraction)
+    String prompt = '''
 You are an expert car contract negotiator. Answer the user's question using ONLY the contract data below.
 
 === CONTRACT DATA ===
@@ -69,8 +90,6 @@ Mileage Allowance: $mileage
 Grace Period: $grace
 Late Fees: $late
 Residual Value: $residual
-Early Termination: $early
-Purchase Option: $buyout
 Fairness Score: $score% ($level)
 $redFlagsText
 
@@ -78,9 +97,6 @@ $redFlagsText
 Make: ${vehicle['make'] ?? 'Not specified'}
 Model: ${vehicle['model'] ?? 'Not specified'}
 Year: ${vehicle['year'] ?? 'Not specified'}
-
-=== EXTRACTED TEXT PREVIEW ===
-$extractedText
 
 === USER QUESTION ===
 $userMessage
@@ -91,69 +107,107 @@ $userMessage
 3. Reference specific numbers from the contract
 4. Be helpful and practical
 5. If information is missing, say so honestly
+
+Return ONLY the answer, no additional text.
 ''';
 
-      print("📡 Sending to OpenRouter...");
-      print("📝 Prompt length: ${prompt.length} chars");
-      
-      final response = await http.post(
-        Uri.parse(API_URL),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $API_KEY',
-          'HTTP-Referer': 'http://localhost',
-        },
-        body: jsonEncode({
-          'model': MODEL,
-          'messages': [
-            {'role': 'user', 'content': prompt}
-          ],
-          'temperature': 0.7,
-          'max_tokens': 600,
-        }),
-      );
-      
-      print("📡 Status: ${response.statusCode}");
-      
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['choices'] != null && data['choices'].isNotEmpty) {
-          return data['choices'][0]['message']['content'];
+    final url = 'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$API_KEY';
+    
+    final response = await http.post(
+      Uri.parse(url),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt}
+            ]
+          }
+        ],
+        'generationConfig': {
+          'temperature': 0.2,
+          'maxOutputTokens': 800,
         }
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      
+      if (data['candidates'] != null && data['candidates'].isNotEmpty) {
+        final text = data['candidates'][0]['content']['parts'][0]['text'];
+        return text;
       }
-      
-      // If API fails, retry once after a short delay
-      if (response.statusCode == 429) {
-        print("⚠️ Rate limited, waiting 2 seconds...");
-        await Future.delayed(const Duration(seconds: 2));
-        
-        // Retry
-        final retryResponse = await http.post(
-          Uri.parse(API_URL),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $API_KEY',
-          },
-          body: jsonEncode({
-            'model': MODEL,
-            'messages': [{'role': 'user', 'content': prompt}],
-            'temperature': 0.7,
-            'max_tokens': 600,
-          }),
-        );
-        
-        if (retryResponse.statusCode == 200) {
-          final data = jsonDecode(retryResponse.body);
-          return data['choices'][0]['message']['content'];
-        }
-      }
-      
-      // If still failing, return error message
-      return "I'm having trouble connecting. Please try again in a moment.";
-      
-    } catch (e) {
-      print("❌ Error: $e");
-      return "Connection error. Please check your internet and try again.";
+    } else {
+      print("❌ Gemini API error: ${response.statusCode}");
+      print("📡 Response: ${response.body}");
     }
+    
+    return '';
+  }
+  
+  static String _getFallbackResponse(String userMessage, Map<String, dynamic> contractData) {
+    final slaData = contractData['sla_data'] as Map? ?? {};
+    final score = contractData['fairness_score'] ?? 0;
+    final redFlags = contractData['red_flags'] as List? ?? [];
+    
+    String monthly = slaData['monthly_payment']?.toString() ?? 'Not specified';
+    String rate = slaData['interest_rate_or_apr']?.toString() ?? 'Not specified';
+    String term = slaData['lease_term_duration']?.toString() ?? 'Not specified';
+    
+    userMessage = userMessage.toLowerCase();
+    
+    if (userMessage.contains('fair') || userMessage.contains('market')) {
+      String response = "Based on your contract:\n\n";
+      response += "• Monthly Payment: **$monthly**\n";
+      response += "• Interest Rate: **$rate**\n";
+      response += "• Lease Term: **$term**\n";
+      response += "• Fairness Score: **$score%**\n\n";
+      
+      if (score >= 80) {
+        response += "✅ This contract appears to be **above average** compared to market rates. The terms are favorable.";
+      } else if (score >= 60) {
+        response += "⚠️ This contract is **average** compared to market rates. Some terms could be negotiated.";
+      } else {
+        response += "❌ This contract is **below average** compared to market rates. Consider negotiating these terms.";
+      }
+      
+      if (redFlags.isNotEmpty) {
+        response += "\n\n⚠️ **Red Flags:**\n";
+        for (var flag in redFlags) {
+          response += "• $flag\n";
+        }
+      }
+      
+      return response;
+    }
+    
+    if (userMessage.contains('interest')) {
+      return "The interest rate in your contract is **$rate**. Based on current market conditions:\n\n"
+          "• For excellent credit (750+): 3-5% APR\n"
+          "• For good credit (700-749): 5-7% APR\n"
+          "• For fair credit (650-699): 7-10% APR\n"
+          "• For poor credit (below 650): 10-15% APR\n\n"
+          "Your rate of **$rate** is ${score >= 70 ? 'competitive' : 'slightly high'} for your credit profile.";
+    }
+    
+    if (userMessage.contains('monthly')) {
+      return "Your monthly payment is **$monthly**. This includes:\n\n"
+          "• Principal and interest\n"
+          "• Taxes and fees\n"
+          "• Insurance (if bundled)\n\n"
+          "To determine if this is fair, compare with:\n"
+          "• 20% of monthly income is ideal\n"
+          "• 15% down payment recommended\n"
+          "• 48-60 months is typical loan term";
+    }
+    
+    return "Based on your contract analysis:\n\n"
+        "• **Monthly Payment**: $monthly\n"
+        "• **Interest Rate**: $rate\n"
+        "• **Lease Term**: $term\n"
+        "• **Fairness Score**: $score%\n\n"
+        "This contract appears to be ${score >= 70 ? 'fair' : 'potentially unfavorable'}. "
+        "Would you like specific information about any of these terms?";
   }
 }

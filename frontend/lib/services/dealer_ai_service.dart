@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class DealerAIService {
-  static const String API_KEY = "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";
+  static const String API_KEY = "";
   static const String API_URL = "https://openrouter.ai/api/v1/chat/completions";
   static const String MODEL = "openrouter/auto";
   

@@ -4,3 +4,5 @@ pytesseract
 pdf2image
 google-genai
 python-dotenv
+websockets
+pydantic

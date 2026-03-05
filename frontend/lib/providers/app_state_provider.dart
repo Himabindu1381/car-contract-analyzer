@@ -41,7 +41,6 @@ class AppStateProvider extends ChangeNotifier {
     } on FirebaseAuthException catch (e) {
       print("❌ Firebase Auth Error: ${e.code} - ${e.message}");
       
-      // Set user-friendly error messages
       switch (e.code) {
         case 'user-not-found':
           _error = 'No user found with this email. Please sign up first.';
